@@ -68,8 +68,8 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
 limit, sha256
 `8f914b212ae301a97ac6ce53e668c646ba6943a90a70d14fa86f3a837e336e11` —
 to `$MAKEFUN_OUTPUT_DIR/entry.png`, verifying it is a whole PNG
-(signature, IHDR chunk, exact 1024x1024 dimensions, IEND chunk)
-inside the size limits and that the copy matches byte for byte, so
+(signature, IHDR chunk with valid CRC, 8-bit truecolor RGB, exact
+1024x1024 dimensions, IEND chunk) inside the size limits and that the copy matches byte for byte, so
 two runs write identical bytes.
 
 ---
