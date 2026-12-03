@@ -1,21 +1,9 @@
 #!/usr/bin/env python3
-"""news-image-20261203 entry: publish the 3 December 2026 front page.
+"""Copy the bundled world-news summary image to the output folder.
 
-The front page itself lives in art.png next to this file: a 1024x1024
-front page drawn for Thursday 3 December 2026 - v3 widens v2 to thirteen
-illustrated stories (Kyiv under fire, a planet past 2C, Kim's visit
-ends, Kim Keon Hee's five-year term, Nepal's toll 5,366, 224 feared
-dead off Mauritania, Nvidia on the Hill, Nobel chair ousted, missiles
-over Riyadh, Eisenkot fights on, a weapon in orbit, the Epstein bill
-to Trump, 500 troops on standby for Gaza) plus an index of 24 more
-stories from twelve regions - 37 stories in one image. Running this
-program places a copy at $MAKEFUN_OUTPUT_DIR/entry.png (or
-/output/entry.png) after checking the bytes are a whole PNG inside the
-competition's limits, then reads the copy back and confirms the digest
-matches, so repeated runs agree byte for byte.
-
-Only the standard library is used. No network, no clock, no random
-numbers: same input, same output, every run.
+The image (art.png, 1024x1024) is produced elsewhere; this script only
+checks that the file sitting next to it is a well-formed PNG and then
+places an identical copy at $MAKEFUN_OUTPUT_DIR/entry.png.
 """
 
 import hashlib
@@ -23,68 +11,78 @@ import os
 import struct
 import sys
 import zlib
+from pathlib import Path
 
-PNG_SIGNATURE = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-PNG_IEND = bytes([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
-                  0xAE, 0x42, 0x60, 0x82])
-MAX_BYTES = 1024 * 1024
-MAX_EDGE = 1024
-
-
-def die(reason):
-    sys.stderr.write("error: " + reason + "\n")
-    return 1
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+MAX_BYTES = 1 << 20
+EXPECTED_WIDTH = 1024
+EXPECTED_HEIGHT = 1024
 
 
-def png_size(data):
-    # Width and height live in the IHDR chunk, big-endian uint32s.
-    width, height = struct.unpack(">II", data[16:24])
+def fail(message):
+    print(f"error: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def inspect_png(data):
+    """Run every structural check we care about; return (width, height)."""
+    if len(data) < 8 or data[:8] != PNG_MAGIC:
+        fail("not a PNG file (bad signature)")
+    if len(data) > MAX_BYTES:
+        fail(f"file too large: {len(data)} bytes, limit is {MAX_BYTES}")
+    if len(data) < 8 + 8 + 13 + 4 + 12:
+        fail("file too short to hold IHDR and IEND")
+
+    chunk_len = struct.unpack(">I", data[8:12])[0]
+    chunk_tag = data[12:16]
+    if chunk_tag != b"IHDR":
+        fail(f"first chunk is {chunk_tag!r}, expected IHDR")
+    if chunk_len != 13:
+        fail(f"IHDR length is {chunk_len}, expected 13")
+
+    ihdr = data[16:29]
+    width, height = struct.unpack(">II", ihdr[:8])
+    depth = ihdr[8]
+    colour = ihdr[9]
+    if depth != 8:
+        fail(f"bit depth is {depth}, expected 8")
+    if colour != 2:
+        fail(f"colour type is {colour}, expected 2 (truecolour RGB)")
+    if (width, height) != (EXPECTED_WIDTH, EXPECTED_HEIGHT):
+        fail(f"dimensions are {width}x{height}, expected 1024x1024")
+
+    stored_crc = struct.unpack(">I", data[29:33])[0]
+    actual_crc = zlib.crc32(b"IHDR" + ihdr) & 0xFFFFFFFF
+    if stored_crc != actual_crc:
+        fail("IHDR CRC mismatch")
+
+    if data[-12:] != b"\x00\x00\x00\x00IEND\xaeB`\x82":
+        fail("file does not end with an IEND chunk")
     return width, height
 
 
-def run():
-    base = os.path.dirname(os.path.abspath(__file__))
-    try:
-        with open(os.path.join(base, "art.png"), "rb") as f:
-            data = f.read()
-    except OSError as err:
-        return die("art.png unreadable: %s" % err)
-    if len(data) < 33 or data[:8] != PNG_SIGNATURE:
-        return die("art.png is not a PNG")
-    if data[12:16] != b"IHDR" or struct.unpack(">I", data[8:12])[0] != 13:
-        return die("art.png has no valid IHDR chunk")
-    if data[24] != 8 or data[25] != 2:
-        return die("art.png is not 8-bit truecolor RGB (bit depth %d, "
-                   "color type %d)" % (data[24], data[25]))
-    ihdr_crc = struct.unpack(">I", data[29:33])[0]
-    if ihdr_crc != (zlib.crc32(b"IHDR" + data[16:29]) & 0xffffffff):
-        return die("art.png has a corrupt IHDR chunk (bad CRC)")
-    if len(data) > MAX_BYTES:
-        return die("art.png is %d bytes, over the 1 MiB limit"
-                   % len(data))
-    width, height = png_size(data)
-    if width != MAX_EDGE or height != MAX_EDGE:
-        return die("art.png is %dx%d, not the 1024x1024 front page"
-                   % (width, height))
-    if data[-12:] != PNG_IEND:
-        return die("art.png does not end with the PNG IEND chunk")
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    try:
-        os.makedirs(out_dir, exist_ok=True)
-        out_path = os.path.join(out_dir, "entry.png")
-        with open(out_path, "wb") as f:
-            f.write(data)
-        with open(out_path, "rb") as f:
-            back = f.read()
-    except OSError as err:
-        return die("cannot write output: %s" % err)
-    if hashlib.sha256(back).hexdigest() != hashlib.sha256(data).hexdigest():
-        return die("output bytes differ from art.png")
-    print("wrote %s (%d bytes, %dx%d, sha256 %s)"
-          % (out_path, len(data), width, height,
-             hashlib.sha256(data).hexdigest()))
+def main():
+    here = Path(__file__).resolve().parent
+    source = here / "art.png"
+    if not source.is_file():
+        fail(f"art.png missing next to {__file__}")
+
+    raw = source.read_bytes()
+    width, height = inspect_png(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+
+    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / "entry.png"
+    target.write_bytes(raw)
+
+    reread = target.read_bytes()
+    if hashlib.sha256(reread).hexdigest() != digest:
+        fail("written copy does not match art.png byte for byte")
+
+    print(f"wrote {target} ({len(raw)} bytes, {width}x{height}, sha256 {digest})")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(run())
+    raise SystemExit(main())
