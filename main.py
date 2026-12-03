@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""news-image-20261203 entry: publish the 3 December 2026 front page.
+
+The front page itself lives in art.png next to this file: a 1024x1024
+front page drawn for Thursday 3 December 2026 (Kyiv under fire, Kim
+meets Xi in Beijing, 224 dead off Mauritania, Nvidia on the Hill,
+Israel shake-up, plus an Also Today ticker). Running this program
+places a copy at $MAKEFUN_OUTPUT_DIR/entry.png (or /output/entry.png)
+after checking the bytes are a whole PNG inside the competition's
+limits, then reads the copy back and confirms the digest matches, so
+repeated runs agree byte for byte.
+
+Only the standard library is used. No network, no clock, no random
+numbers: same input, same output, every run.
+"""
+
+import hashlib
+import os
+import sys
+
+PNG_SIGNATURE = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+MAX_BYTES = 1024 * 1024
+MAX_EDGE = 1024
+
+
+def die(reason):
+    sys.stderr.write("error: " + reason + "\n")
+    return 1
+
+
+def png_size(data):
+    return (int.from_bytes(data[16:20], "big"),
+            int.from_bytes(data[20:24], "big"))
+
+
+def run():
+    base = os.path.dirname(os.path.abspath(__file__))
+    try:
+        with open(os.path.join(base, "art.png"), "rb") as f:
+            data = f.read()
+    except OSError as err:
+        return die("art.png unreadable: %s" % err)
+    if len(data) < 33 or data[:8] != PNG_SIGNATURE:
+        return die("art.png is not a PNG")
+    if len(data) > MAX_BYTES:
+        return die("art.png is %d bytes, over the 1 MiB limit"
+                   % len(data))
+    width, height = png_size(data)
+    if width > MAX_EDGE or height > MAX_EDGE:
+        return die("art.png is %dx%d, over the 1024x1024 limit"
+                   % (width, height))
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        out_path = os.path.join(out_dir, "entry.png")
+        with open(out_path, "wb") as f:
+            f.write(data)
+        with open(out_path, "rb") as f:
+            back = f.read()
+    except OSError as err:
+        return die("cannot write output: %s" % err)
+    if hashlib.sha256(back).hexdigest() != hashlib.sha256(data).hexdigest():
+        return die("output bytes differ from art.png")
+    print("wrote %s (%d bytes, %dx%d, sha256 %s)"
+          % (out_path, len(data), width, height,
+             hashlib.sha256(data).hexdigest()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())
