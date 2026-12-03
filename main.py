@@ -2,13 +2,15 @@
 """news-image-20261203 entry: publish the 3 December 2026 front page.
 
 The front page itself lives in art.png next to this file: a 1024x1024
-front page drawn for Thursday 3 December 2026 (Kyiv under fire, Kim
-meets Xi in Beijing, 224 dead off Mauritania, Nvidia on the Hill,
-Israel shake-up, plus an Also Today ticker). Running this program
-places a copy at $MAKEFUN_OUTPUT_DIR/entry.png (or /output/entry.png)
-after checking the bytes are a whole PNG inside the competition's
-limits, then reads the copy back and confirms the digest matches, so
-repeated runs agree byte for byte.
+front page drawn for Thursday 3 December 2026 - v2 widens v1 to eight
+illustrated stories (Kyiv under fire, Kim's visit ends, Nepal's toll
+5,366, 224 feared dead off Mauritania, Nvidia on the Hill, missiles
+over Riyadh, Eisenkot fights on, Nobel chair ousted) plus an index of
+20 more stories from six continents. Running this program places a
+copy at $MAKEFUN_OUTPUT_DIR/entry.png (or /output/entry.png) after
+checking the bytes are a whole PNG inside the competition's limits,
+then reads the copy back and confirms the digest matches, so repeated
+runs agree byte for byte.
 
 Only the standard library is used. No network, no clock, no random
 numbers: same input, same output, every run.
@@ -16,6 +18,7 @@ numbers: same input, same output, every run.
 
 import hashlib
 import os
+import struct
 import sys
 
 PNG_SIGNATURE = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
@@ -31,8 +34,9 @@ def die(reason):
 
 
 def png_size(data):
-    return (int.from_bytes(data[16:20], "big"),
-            int.from_bytes(data[20:24], "big"))
+    # Width and height live in the IHDR chunk, big-endian uint32s.
+    width, height = struct.unpack(">II", data[16:24])
+    return width, height
 
 
 def run():
@@ -44,6 +48,8 @@ def run():
         return die("art.png unreadable: %s" % err)
     if len(data) < 33 or data[:8] != PNG_SIGNATURE:
         return die("art.png is not a PNG")
+    if data[12:16] != b"IHDR" or struct.unpack(">I", data[8:12])[0] != 13:
+        return die("art.png has no valid IHDR chunk")
     if len(data) > MAX_BYTES:
         return die("art.png is %d bytes, over the 1 MiB limit"
                    % len(data))
