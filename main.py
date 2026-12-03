@@ -22,6 +22,7 @@ import hashlib
 import os
 import struct
 import sys
+import zlib
 
 PNG_SIGNATURE = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 PNG_IEND = bytes([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
@@ -52,6 +53,12 @@ def run():
         return die("art.png is not a PNG")
     if data[12:16] != b"IHDR" or struct.unpack(">I", data[8:12])[0] != 13:
         return die("art.png has no valid IHDR chunk")
+    if data[24] != 8 or data[25] != 2:
+        return die("art.png is not 8-bit truecolor RGB (bit depth %d, "
+                   "color type %d)" % (data[24], data[25]))
+    ihdr_crc = struct.unpack(">I", data[29:33])[0]
+    if ihdr_crc != (zlib.crc32(b"IHDR" + data[16:29]) & 0xffffffff):
+        return die("art.png has a corrupt IHDR chunk (bad CRC)")
     if len(data) > MAX_BYTES:
         return die("art.png is %d bytes, over the 1 MiB limit"
                    % len(data))
