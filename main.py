@@ -19,6 +19,8 @@ import os
 import sys
 
 PNG_SIGNATURE = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+PNG_IEND = bytes([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
+                  0xAE, 0x42, 0x60, 0x82])
 MAX_BYTES = 1024 * 1024
 MAX_EDGE = 1024
 
@@ -49,6 +51,8 @@ def run():
     if width > MAX_EDGE or height > MAX_EDGE:
         return die("art.png is %dx%d, over the 1024x1024 limit"
                    % (width, height))
+    if data[-12:] != PNG_IEND:
+        return die("art.png does not end with the PNG IEND chunk")
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     try:
         os.makedirs(out_dir, exist_ok=True)
