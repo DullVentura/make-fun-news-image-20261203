@@ -2,15 +2,17 @@
 """news-image-20261203 entry: publish the 3 December 2026 front page.
 
 The front page itself lives in art.png next to this file: a 1024x1024
-front page drawn for Thursday 3 December 2026 - v2 widens v1 to eight
-illustrated stories (Kyiv under fire, Kim's visit ends, Nepal's toll
-5,366, 224 feared dead off Mauritania, Nvidia on the Hill, missiles
-over Riyadh, Eisenkot fights on, Nobel chair ousted) plus an index of
-20 more stories from six continents. Running this program places a
-copy at $MAKEFUN_OUTPUT_DIR/entry.png (or /output/entry.png) after
-checking the bytes are a whole PNG inside the competition's limits,
-then reads the copy back and confirms the digest matches, so repeated
-runs agree byte for byte.
+front page drawn for Thursday 3 December 2026 - v3 widens v2 to thirteen
+illustrated stories (Kyiv under fire, a planet past 2C, Kim's visit
+ends, Kim Keon Hee's five-year term, Nepal's toll 5,366, 224 feared
+dead off Mauritania, Nvidia on the Hill, Nobel chair ousted, missiles
+over Riyadh, Eisenkot fights on, a weapon in orbit, the Epstein bill
+to Trump, 500 troops on standby for Gaza) plus an index of 24 more
+stories from twelve regions - 37 stories in one image. Running this
+program places a copy at $MAKEFUN_OUTPUT_DIR/entry.png (or
+/output/entry.png) after checking the bytes are a whole PNG inside the
+competition's limits, then reads the copy back and confirms the digest
+matches, so repeated runs agree byte for byte.
 
 Only the standard library is used. No network, no clock, no random
 numbers: same input, same output, every run.
@@ -54,8 +56,8 @@ def run():
         return die("art.png is %d bytes, over the 1 MiB limit"
                    % len(data))
     width, height = png_size(data)
-    if width > MAX_EDGE or height > MAX_EDGE:
-        return die("art.png is %dx%d, over the 1024x1024 limit"
+    if width != MAX_EDGE or height != MAX_EDGE:
+        return die("art.png is %dx%d, not the 1024x1024 front page"
                    % (width, height))
     if data[-12:] != PNG_IEND:
         return die("art.png does not end with the PNG IEND chunk")
